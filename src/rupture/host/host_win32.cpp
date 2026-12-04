@@ -311,7 +311,7 @@ static void help_show(HWND owner)
 	static const char text[] =
 	    "Space\tpause and resume\n"
 	    ".\tstep one frame (held: keeps stepping)\n"
-	    "G\tfour times speed, on and off\n"
+	    "G\tfour times speed while held\n"
 	    "]\tskip to the next part, and reset the look\n"
 	    "M\tmute and unmute\n"
 	    "+ -\tvolume up and down\n"

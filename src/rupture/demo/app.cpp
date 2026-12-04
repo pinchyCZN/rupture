@@ -302,10 +302,19 @@ static void look_ease(double seconds)
 	gl1::SetZoom(g_zoom);
 }
 
-/* OURS. The G key: on, each frame steps FAST_SPEED times the host's time, and the music is re-seeked every FAST_SEEK. */
+/* OURS. The G key held: each frame steps FAST_SPEED times the host's time, and the music is re-seeked every FAST_SEEK. */
 static const double FAST_SPEED = 4.0, FAST_SEEK = 0.25;
 static bool         g_fast;
 static double       g_fastSeek;
+
+/* OURS. G let go: the music picks up at the clock. */
+static void fast_end(void)
+{
+	if (g_fast && !g_paused) {
+		Music_Seek(g_demo.clock);
+	}
+	g_fast = false;
+}
 
 /*
  * OURS. Held, the frame is drawn again with no step and the music
@@ -396,11 +405,10 @@ void App_Key(int key)
 		}
 		g_steps++;
 	} else if (key == 'G' && !g_agent) {
-		g_fast = !g_fast;
-		g_fastSeek = -1.0;
-		if (!g_fast && !g_paused) {
-			Music_Seek(g_demo.clock);
+		if (!g_fast) {
+			g_fastSeek = -1.0;
 		}
+		g_fast = true;
 	} else if (key == ']' && !g_agent) {
 		Demo_Next(&g_demo);
 		g_lookYaw = 0.0;
@@ -421,13 +429,15 @@ void App_Key(int key)
 	volume_apply();
 }
 
-/* OURS. A key let go: a flying key stops flying that way. */
+/* OURS. A key let go: G ends the fast forward, a flying key stops flying that way. */
 void App_KeyUp(int key)
 {
 	int set, dir;
 
 	if (key == KEY_SHIFT) {
 		g_shift = false;
+	} else if (key == 'G') {
+		fast_end();
 	} else if (fly_dir(key, &set, &dir)) {
 		g_flyHeld[set][dir] = false;
 	}
@@ -438,6 +448,7 @@ void App_KeysReleased(void)
 {
 	memset(g_flyHeld, 0, sizeof g_flyHeld);
 	g_shift = false;
+	fast_end();
 }
 
 /*

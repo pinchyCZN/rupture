@@ -99,7 +99,7 @@ muted.
 |-------------|------|
 | Space | pause and resume |
 | `.` | step one frame (held: keeps stepping) |
-| G | four times speed, on and off |
+| G (held) | four times speed |
 | `]` | skip to the next part |
 | M, + - | mute and unmute, volume |
 | drag | look around; it eases back when let go (paused: it stays) |
