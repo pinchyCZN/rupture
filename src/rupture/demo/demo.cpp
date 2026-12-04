@@ -60,6 +60,7 @@ bool Demo_Init(Rupture_Demo *d, int width, int height)
 	d->ctx.lightAspect = 1.0;
 	d->ctx.lookYaw = 0.0;
 	d->ctx.lookPitch = 0.0;
+	d->ctx.fly[0] = d->ctx.fly[1] = d->ctx.fly[2] = 0.0;
 	d->ctx.litFlag = 1.0f;
 	g_partTimeCarry = 0.0;
 	if (!Cg_Init(&d->ctx.gfx.shader)) {

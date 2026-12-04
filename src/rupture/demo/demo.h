@@ -30,6 +30,7 @@ struct Rupture_Ctx {
 	double       lightAspect; /* ctx+0x608e50, 1 from the constructor */
 	double       lookYaw;     /* OURS: the mouse look, degrees (app.cpp, Scene_LookOffset) */
 	double       lookPitch;
+	double       fly[3];      /* OURS: camera mode's eye offset, world units (app.cpp, Scene_FlyOffset) */
 };
 
 /*

@@ -90,6 +90,11 @@ static int key_char(WPARAM vk)
 	case VK_OEM_6:  return ']';
 	case VK_ESCAPE: return KEY_ESCAPE;
 	case VK_HOME:   return KEY_HOME;
+	case VK_UP:     return KEY_UP;
+	case VK_DOWN:   return KEY_DOWN;
+	case VK_LEFT:   return KEY_LEFT;
+	case VK_RIGHT:  return KEY_RIGHT;
+	case VK_SHIFT:  return KEY_SHIFT;
 	case VK_OEM_PLUS:
 	case VK_ADD:    return '+';
 	case VK_OEM_MINUS:
@@ -116,6 +121,12 @@ static LRESULT CALLBACK wnd_proc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPar
 		} else if (k != 0) {
 			App_Key(k);
 		}
+		return 0;
+	case WM_KEYUP:
+		App_KeyUp(key_char(wParam));
+		return 0;
+	case WM_KILLFOCUS:
+		App_KeysReleased();
 		return 0;
 	case WM_LBUTTONDOWN:
 		g_dragging = true;
@@ -300,7 +311,7 @@ static void help_show(HWND owner)
 	static const char text[] =
 	    "Space\tpause and resume\n"
 	    ".\tstep one frame (held: keeps stepping)\n"
-	    "S\tfour times speed, on and off\n"
+	    "G\tfour times speed, on and off\n"
 	    "]\tskip to the next part, and reset the look\n"
 	    "M\tmute and unmute\n"
 	    "+ -\tvolume up and down\n"
@@ -309,7 +320,9 @@ static void help_show(HWND owner)
 	    "Drag\tlook around; let go and it eases back\n"
 	    "\t(paused, the look stays)\n"
 	    "C, middle click\n"
-	    "\thold the look while running too, on and off\n"
+	    "\thold the look while running too, on and off,\n"
+	    "\tand fly: W S ahead and back, A D sideways,\n"
+	    "\tQ E down and up; the arrows slowly; Shift x4\n"
 	    "Wheel\tzoom in and out; it stays (Ctrl: finer)\n"
 	    "Right click\tback to the demo's own view and lens\n"
 	    "\n"

@@ -244,6 +244,7 @@ static void end_glows(Rupture_Ctx *ctx, part_end *p, double t)
 		Scene_LookOffset(ctx);
 		gl1::LookAt(e->eye.x, e->eye.y, e->eye.z, e->target.x, e->target.y, e->target.z, e->up.x,
 		            e->up.y, e->up.z);
+		Scene_FlyOffset(ctx);
 		Gfx_ResetState();
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_ONE, GL_ONE);

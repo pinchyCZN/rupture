@@ -22,6 +22,7 @@ void   Cam9(Camera *c, double ex, double ey, double ez, double tx, double ty, do
             double ux, double uy, double uz);
 void   maybe_Camera_LookAtEye(Rupture_Ctx *ctx);
 void   Scene_LookOffset(const Rupture_Ctx *ctx);
+void   Scene_FlyOffset(const Rupture_Ctx *ctx);
 Vec4   Vec4_Make(float x, float y, float z);
 Vec4   Vec4_AddScaled(const Vec4 *a, const Vec4 *b, float s);
 Vec4   Vec4_RandomDir(bool absY);

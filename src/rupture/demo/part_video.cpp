@@ -501,6 +501,7 @@ static void billboard_begin(Rupture_Ctx *ctx)
 	Scene_LookOffset(ctx);
 	gl1::LookAt(e->eye.x, e->eye.y, e->eye.z, e->target.x, e->target.y, e->target.z,
 	            e->up.x, e->up.y, e->up.z);
+	Scene_FlyOffset(ctx);
 	Gfx_ResetState();
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_ONE, GL_ONE);
@@ -535,6 +536,7 @@ static void sky(Rupture_Ctx *ctx, int texBase, double t, double s358)
 	Scene_LookOffset(ctx);
 	gl1::LookAt(e->eye.x, e->eye.y, e->eye.z, e->target.x, e->target.y, e->target.z,
 	            e->up.x, e->up.y, e->up.z);
+	Scene_FlyOffset(ctx);
 	Gfx_ResetState();
 	gl1::PushMatrix();
 	gl1::Enable(GL_TEXTURE_2D);
@@ -557,6 +559,7 @@ static void sky(Rupture_Ctx *ctx, int texBase, double t, double s358)
 	Scene_LookOffset(ctx);
 	gl1::LookAt(e->eye.x, e->eye.y, e->eye.z, e->target.x, e->target.y, e->target.z,
 	            e->up.x, e->up.y, e->up.z);
+	Scene_FlyOffset(ctx);
 	glEnable(GL_DEPTH_TEST);
 
 	x = clamp01(t * 0.3);

@@ -27,9 +27,10 @@ static void mesh_draw_samplers(Rupture_Ctx *ctx, int model, GLuint texA, GLuint 
 
 /*
  * ORIGIN 0x004bbc90 maybe_Scene_DrawLit. CameraPos is always the
- * context's eye camera, whatever eye is passed. The light projection
- * is the texture matrix captured as ModelViewLightProj; the camera's
- * is ModelViewProj.
+ * context's eye camera, whatever eye is passed. Divergence: plus the
+ * flying's offset, so the distance falloff follows the flown eye. The
+ * light projection is the texture matrix captured as
+ * ModelViewLightProj; the camera's is ModelViewProj.
  */
 void maybe_Scene_DrawLit(Rupture_Ctx *ctx, int model, int slotA, int slotB, int prog,
                          const Camera *eye, const Camera *light, double time)
@@ -43,6 +44,7 @@ void maybe_Scene_DrawLit(Rupture_Ctx *ctx, int model, int slotA, int slotB, int 
 	Scene_LookOffset(ctx);
 	gl1::LookAt(eye->eye.x, eye->eye.y, eye->eye.z, eye->target.x, eye->target.y,
 	            eye->target.z, eye->up.x, eye->up.y, eye->up.z);
+	Scene_FlyOffset(ctx);
 	gl1::Disable(GL_TEXTURE_2D);
 	gl1::PushMatrix();
 	Shader_DisableFragment(s);
@@ -55,7 +57,8 @@ void maybe_Scene_DrawLit(Rupture_Ctx *ctx, int model, int slotA, int slotB, int 
 	Shader_EnableFragmentProfile(s);
 	Shader_EnableVertexProfile(s);
 	Shader_GetParam(s, prog, 1, "CameraPos");
-	Shader_SetParam3f(s, prog, 1, ctx->eye.eye.x, ctx->eye.eye.y, ctx->eye.eye.z);
+	Shader_SetParam3f(s, prog, 1, (float)(ctx->eye.eye.x + ctx->fly[0]), (float)(ctx->eye.eye.y + ctx->fly[1]),
+	                  (float)(ctx->eye.eye.z + ctx->fly[2]));
 	Shader_GetParam(s, prog, 2, "LightPos");
 	Shader_SetParam3f(s, prog, 2, light->eye.x, light->eye.y, light->eye.z);
 	gl1::PushMatrix();
@@ -179,7 +182,19 @@ void Scene_LookOffset(const Rupture_Ctx *ctx)
 	}
 }
 
-/* ORIGIN 0x004698c0 maybe_Camera_LookAtEye: gluLookAt from the eye camera, after the mouse look. */
+/*
+ * OURS. Camera mode's flying (app.cpp): the eye moved by ctx->fly in
+ * world units, called after every gluLookAt of the eye camera. The
+ * scenery the parts place round the demo's eye stays there.
+ */
+void Scene_FlyOffset(const Rupture_Ctx *ctx)
+{
+	if (ctx->fly[0] != 0.0 || ctx->fly[1] != 0.0 || ctx->fly[2] != 0.0) {
+		gl1::Translatef((float)-ctx->fly[0], (float)-ctx->fly[1], (float)-ctx->fly[2]);
+	}
+}
+
+/* ORIGIN 0x004698c0 maybe_Camera_LookAtEye: gluLookAt from the eye camera, between the mouse look and the flying. */
 void maybe_Camera_LookAtEye(Rupture_Ctx *ctx)
 {
 	const Camera *e = &ctx->eye;
@@ -188,6 +203,7 @@ void maybe_Camera_LookAtEye(Rupture_Ctx *ctx)
 
 	gl1::LookAt(e->eye.x, e->eye.y, e->eye.z, e->target.x, e->target.y, e->target.z,
 	            e->up.x, e->up.y, e->up.z);
+	Scene_FlyOffset(ctx);
 }
 
 /* OURS. A kind-1 Vec4. */

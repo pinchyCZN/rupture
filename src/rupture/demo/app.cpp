@@ -159,11 +159,119 @@ static const int    ZOOM_NOTCH = 4, ZOOM_NOTCH_FINE = 1;
 static double       g_zoom = 1.0, g_zoomTarget = 1.0;
 
 /*
+ * OURS. Camera mode's flying, ours to tune: FLY_SPEED world units a
+ * second for W A S D Q E, FLY_SLOW times that for the arrows, and
+ * FLY_SHIFT times either with Shift held.
+ */
+static const double FLY_SPEED = 50.0, FLY_SLOW = 0.1, FLY_SHIFT = 4.0;
+enum { FLY_AHEAD, FLY_BACK, FLY_LEFT, FLY_RIGHT, FLY_DOWN, FLY_UP, FLY_DIRS };
+static bool         g_flyHeld[2][FLY_DIRS];   /* [W A S D Q E, arrows] */
+static bool         g_shift;
+
+/* OURS. A flying key's set and direction, or false for any other key. */
+static bool fly_dir(int key, int *set, int *dir)
+{
+	static const int keys[2][FLY_DIRS] = {
+		{ 'W', 'S', 'A', 'D', 'Q', 'E' },
+		{ KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, 0, 0 }
+	};
+	int i, j;
+
+	for (i = 0; i < 2; i++) {
+		for (j = 0; j < FLY_DIRS; j++) {
+			if (keys[i][j] != 0 && keys[i][j] == key) {
+				*set = i;
+				*dir = j;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/* OURS. The flying stopped and the eye back on the demo's camera, at once. */
+static void fly_reset(void)
+{
+	memset(g_flyHeld, 0, sizeof g_flyHeld);
+	g_demo.ctx.fly[0] = g_demo.ctx.fly[1] = g_demo.ctx.fly[2] = 0.0;
+}
+
+/*
+ * OURS. Each frame, by the host's time, so it flies paused too: W and S
+ * along the view as seen, the mouse look included; A and D sideways and
+ * level; Q and E down and up the world's y. The view's own turn is the
+ * demo camera's and stays it, so its sway still shows.
+ */
+static void fly_step(double dt)
+{
+	const Camera *c = &g_demo.ctx.eye;
+	const double  k = 3.14159265358979323846 / 180.0;
+	double        f[3], s[3], u[3], e[3], F[3], R[3], n, speed, ahead = 0.0, side = 0.0, rise = 0.0;
+	int           i;
+
+	for (i = 0; i < 2; i++) {
+		speed = FLY_SPEED * (i == 1 ? FLY_SLOW : 1.0) * (g_shift ? FLY_SHIFT : 1.0);
+		ahead += ((g_flyHeld[i][FLY_AHEAD] ? 1.0 : 0.0) - (g_flyHeld[i][FLY_BACK] ? 1.0 : 0.0)) * speed;
+		side += ((g_flyHeld[i][FLY_RIGHT] ? 1.0 : 0.0) - (g_flyHeld[i][FLY_LEFT] ? 1.0 : 0.0)) * speed;
+		rise += ((g_flyHeld[i][FLY_UP] ? 1.0 : 0.0) - (g_flyHeld[i][FLY_DOWN] ? 1.0 : 0.0)) * speed;
+	}
+	if (ahead == 0.0 && side == 0.0 && rise == 0.0) {
+		return;
+	}
+	f[0] = (double)c->target.x - c->eye.x;
+	f[1] = (double)c->target.y - c->eye.y;
+	f[2] = (double)c->target.z - c->eye.z;
+	n = sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+	if (n == 0.0) {
+		return;
+	}
+	f[0] /= n;
+	f[1] /= n;
+	f[2] /= n;
+	s[0] = f[1] * c->up.z - f[2] * c->up.y;
+	s[1] = f[2] * c->up.x - f[0] * c->up.z;
+	s[2] = f[0] * c->up.y - f[1] * c->up.x;
+	n = sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+	if (n == 0.0) {
+		return;
+	}
+	s[0] /= n;
+	s[1] /= n;
+	s[2] /= n;
+	u[0] = s[1] * f[2] - s[2] * f[1];
+	u[1] = s[2] * f[0] - s[0] * f[2];
+	u[2] = s[0] * f[1] - s[1] * f[0];
+	e[0] = cos(g_lookPitch * k) * sin(g_lookYaw * k);
+	e[1] = -sin(g_lookPitch * k);
+	e[2] = -cos(g_lookPitch * k) * cos(g_lookYaw * k);
+	for (i = 0; i < 3; i++) {
+		F[i] = s[i] * e[0] + u[i] * e[1] - f[i] * e[2];
+	}
+	R[0] = -F[2];
+	R[1] = 0.0;
+	R[2] = F[0];
+	n = sqrt(R[0] * R[0] + R[2] * R[2]);
+	if (n < 1e-6) {
+		R[0] = s[0];
+		R[2] = s[2];
+		n = sqrt(R[0] * R[0] + R[2] * R[2]);
+	}
+	if (n > 0.0) {
+		R[0] /= n;
+		R[2] /= n;
+	}
+	for (i = 0; i < 3; i++) {
+		g_demo.ctx.fly[i] += (F[i] * ahead + R[i] * side) * dt;
+	}
+	g_demo.ctx.fly[1] += rise * dt;
+}
+
+/*
  * OURS. Each frame, by the host's time: the look eases back once the
  * button is up, but not while paused, stepping included, so a paused
  * frame can be looked over at leisure, nor while the C key holds it;
- * under a hundredth of a degree it is 0 again. The zoom glides to its
- * target, paused or not.
+ * under a hundredth of a degree it is 0 again. While C holds it, the
+ * flying keys fly. The zoom glides to its target, paused or not.
  */
 static void look_ease(double seconds)
 {
@@ -184,6 +292,9 @@ static void look_ease(double seconds)
 	}
 	g_demo.ctx.lookYaw = g_lookYaw;
 	g_demo.ctx.lookPitch = g_lookPitch;
+	if (g_lookHold) {
+		fly_step(dt);
+	}
 	g_zoom += (g_zoomTarget - g_zoom) * (1.0 - exp(-ZOOM_GLIDE * dt));
 	if (fabs(g_zoomTarget - g_zoom) < 0.0005) {
 		g_zoom = g_zoomTarget;
@@ -191,7 +302,7 @@ static void look_ease(double seconds)
 	gl1::SetZoom(g_zoom);
 }
 
-/* OURS. The F key: on, each frame steps FAST_SPEED times the host's time, and the music is re-seeked every FAST_SEEK. */
+/* OURS. The G key: on, each frame steps FAST_SPEED times the host's time, and the music is re-seeked every FAST_SEEK. */
 static const double FAST_SPEED = 4.0, FAST_SEEK = 0.25;
 static bool         g_fast;
 static double       g_fastSeek;
@@ -265,17 +376,26 @@ static void pause_toggle(void)
 	}
 }
 
-/* OURS. The agent drives its own clock, so it takes none of the clock keys. */
+/*
+ * OURS. The agent drives its own clock, so it takes none of the clock
+ * keys, nor the flying ones; those fly only while C holds the look.
+ */
 void App_Key(int key)
 {
-	if (key == ' ' && !g_agent) {
+	int set, dir;
+
+	if (key == KEY_SHIFT) {
+		g_shift = true;
+	} else if (fly_dir(key, &set, &dir)) {
+		g_flyHeld[set][dir] = g_lookHold && !g_agent;
+	} else if (key == ' ' && !g_agent) {
 		pause_toggle();
 	} else if (key == '.' && !g_agent) {
 		if (!g_paused) {
 			pause_toggle();
 		}
 		g_steps++;
-	} else if (key == 'S' && !g_agent) {
+	} else if (key == 'G' && !g_agent) {
 		g_fast = !g_fast;
 		g_fastSeek = -1.0;
 		if (!g_fast && !g_paused) {
@@ -285,8 +405,12 @@ void App_Key(int key)
 		Demo_Next(&g_demo);
 		g_lookYaw = 0.0;
 		g_lookPitch = 0.0;
+		fly_reset();
 	} else if (key == 'C') {
 		g_lookHold = !g_lookHold;
+		if (!g_lookHold) {
+			fly_reset();
+		}
 	} else if (key == 'M') {
 		g_muted = !g_muted;
 	} else if ((key == '+' || key == '=') && g_volume < 10) {
@@ -295,6 +419,25 @@ void App_Key(int key)
 		g_volume--;
 	}
 	volume_apply();
+}
+
+/* OURS. A key let go: a flying key stops flying that way. */
+void App_KeyUp(int key)
+{
+	int set, dir;
+
+	if (key == KEY_SHIFT) {
+		g_shift = false;
+	} else if (fly_dir(key, &set, &dir)) {
+		g_flyHeld[set][dir] = false;
+	}
+}
+
+/* OURS. The window lost the keyboard: no key is held any more. */
+void App_KeysReleased(void)
+{
+	memset(g_flyHeld, 0, sizeof g_flyHeld);
+	g_shift = false;
 }
 
 /*
@@ -339,9 +482,10 @@ void App_Wheel(int notches, bool fine)
 	}
 }
 
-/* OURS. A right click: the demo's own view and lens again, at once. */
+/* OURS. A right click: the demo's own view, eye and lens again, at once. */
 void App_ViewReset(void)
 {
+	fly_reset();
 	g_zoom = 1.0;
 	g_zoomTarget = 1.0;
 	gl1::SetZoom(1.0);
@@ -439,6 +583,10 @@ const char *App_Title(void)
 	}
 	if (g_lookHold) {
 		strcat(g_title, "   [CAM HOLD]");
+	}
+	if (g_demo.ctx.fly[0] != 0.0 || g_demo.ctx.fly[1] != 0.0 || g_demo.ctx.fly[2] != 0.0) {
+		sprintf(g_title + strlen(g_title), "   fly %.0f %.0f %.0f", g_demo.ctx.fly[0], g_demo.ctx.fly[1],
+		        g_demo.ctx.fly[2]);
 	}
 	if (g_paused) {
 		strcat(g_title, "   [PAUSED]");

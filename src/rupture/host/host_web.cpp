@@ -30,6 +30,8 @@ static void park(void)
 {
 	emscripten_cancel_main_loop();
 	emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, NULL);
+	emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, NULL);
+	emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, NULL);
 	emscripten_set_mousedown_callback("#canvas", NULL, EM_TRUE, NULL);
 	emscripten_set_mouseup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, NULL);
 	emscripten_set_mousemove_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, NULL);
@@ -112,25 +114,54 @@ EMSCRIPTEN_KEEPALIVE void web_set_volume(int tenths)
 
 }
 
-/* OURS. A key as the character App_Key takes; with Ctrl, Alt or Meta held it is the browser's. F is the page's fullscreen. */
-static EM_BOOL on_key(int type, const EmscriptenKeyboardEvent *e, void *user)
+/* OURS. A key as the character App_Key takes, or 0. */
+static int web_key(const EmscriptenKeyboardEvent *e)
 {
-	(void)type;
-	(void)user;
-	if (e->ctrlKey || e->altKey || e->metaKey) {
-		return EM_FALSE;
-	}
-	if (strlen(e->key) == 1 && toupper((unsigned char)e->key[0]) == 'F') {
-		return EM_FALSE;
-	}
+	static const char *const names[5] = { "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Shift" };
+	int                      i;
+
 	if (strlen(e->key) == 1) {
-		App_Key(toupper((unsigned char)e->key[0]));
-		return EM_TRUE;
+		return toupper((unsigned char)e->key[0]);
 	}
 	if (strcmp(e->key, "Home") == 0) {
-		App_Key(KEY_HOME);
-		return EM_TRUE;
+		return KEY_HOME;
 	}
+	for (i = 0; i < 5; i++) {
+		if (strcmp(e->key, names[i]) == 0) {
+			return KEY_UP + i;
+		}
+	}
+	return 0;
+}
+
+/*
+ * OURS. A key down, with Ctrl, Alt or Meta held, is the browser's, and
+ * F is the page's fullscreen; Shift is left to the browser too. Every
+ * key up goes to App_KeyUp.
+ */
+static EM_BOOL on_key(int type, const EmscriptenKeyboardEvent *e, void *user)
+{
+	int k = web_key(e);
+
+	(void)user;
+	if (type == EMSCRIPTEN_EVENT_KEYUP) {
+		App_KeyUp(k);
+		return EM_FALSE;
+	}
+	if (e->ctrlKey || e->altKey || e->metaKey || k == 0 || k == 'F') {
+		return EM_FALSE;
+	}
+	App_Key(k);
+	return k != KEY_SHIFT;
+}
+
+/* OURS. The page lost the keyboard: no key is held any more. */
+static EM_BOOL on_blur(int type, const EmscriptenFocusEvent *e, void *user)
+{
+	(void)type;
+	(void)e;
+	(void)user;
+	App_KeysReleased();
 	return EM_FALSE;
 }
 
@@ -208,6 +239,8 @@ int main(void)
 		return 1;
 	}
 	emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_key);
+	emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_key);
+	emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_blur);
 	emscripten_set_mousedown_callback("#canvas", NULL, EM_TRUE, on_mouse);
 	emscripten_set_mouseup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_mouse);
 	emscripten_set_mousemove_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_TRUE, on_mouse);
